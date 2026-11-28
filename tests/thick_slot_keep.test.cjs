@@ -39,13 +39,38 @@ check(reopenSave(base, {edit: l => { l[0].notes = "edited"; }}), "plain edit");
 check(reopenSave(base, {edit: l => { l[0].notes = "edited"; stripSlot(l); }}), "slot blanked at save");
 check(reopenSave(base, {dropMeta: true, edit: l => { l[0].notes = "e"; }}), "meta lacks ThickSensors -> restored from summary");
 check(reopenSave(base, {dropMeta: true, edit: stripSlot}), "meta missing + blank", false);
-// blank other summary columns at save must not erase old ones
-check(reopenSave(base, {edit: l => { l[1].start_thk = ""; l[1].end_thk = ""; l[1].mon_diff = ""; l[1].avg_rate = ""; stripSlot(l); }}), "blank thk/rate cols");
-// direct merge: new summary row with blanks keeps old values
-const merged = Core.thickSheetMerge(Core.mergeExtraSheets([], [origSum], [])[0].aoa, [Core.thickSummaryRow({...orig[1], slot_no: "", slot_name: "", slot_tf: "", end_thk: ""}, 1)], []);
-assert.deepEqual(Core.thickSheetParse(merged).summary[0].slice(-3), ["17", "TAPC_100", "100"]);
-assert.equal(Core.thickSheetParse(merged).summary[0][7], "31");
-// a genuinely new value still wins
-const m2 = Core.thickSheetMerge(merged, [Core.thickSummaryRow({...orig[1], slot_name: "TAPC_150", slot_tf: "150"}, 1)], []);
-assert.deepEqual(Core.thickSheetParse(m2).summary[0].slice(-3), ["17", "TAPC_150", "150"]);
+// blank slot/thk at save is the new truth (no merge-back): reopening shows them blank
+{
+  const buf = reopenSave(base, {edit: l => { l[1].end_thk = ""; stripSlot(l); }});
+  const {rows, extra} = Store.readWorkbook(XLSX, buf);
+  const l = Core.thickFromSummary(extra, Core.thickFromMeta(Core.readSheetMeta(rows), Core.draftLayersFromRows(rows)))[1];
+  assert.deepEqual([l.slot_no, l.slot_name, l.end_thk], ["", "", ""]);
+}
+const reopen = buf => { const {rows, extra} = Store.readWorkbook(XLSX, buf); const meta = Core.readSheetMeta(rows);
+  return Core.thickFromSummary(extra, Core.thickFromMeta(meta, Core.draftLayersFromRows(rows))); };
+// (a) end cancelled -> save -> reopen: end values stay empty
+{
+  const buf = reopenSave(base, {edit: l => { Core.cancelMark(l[1], "end", true); }});
+  const l = reopen(buf)[1];
+  assert.deepEqual([l.ended_ms, l.ended_at, l.end_thk, l.mon_diff, l.avg_rate].map(v => v || ""), ["", "", "", "", ""], "end revived");
+  assert.equal(l.slot_name, "TAPC_100"); assert.equal(l.start_thk, "1");
+}
+// (b) two layers on one sensor, delete the first -> remaining layer keeps its own slot
+{
+  const two = [mk("TAPC", "O2", {sensor_port: "B", started_ms: t0, ended_ms: t0 + 600000, started_at: "x", start_thk: "1", end_thk: "31", slot_no: "17", slot_name: "TAPC_100", slot_tf: "100"}),
+    mk("CBP", "O3", {sensor_port: "B", started_ms: t0 + 900000, ended_ms: t0 + 1500000, started_at: "y", start_thk: "2", end_thk: "12", slot_no: "5", slot_name: "CBP_50", slot_tf: "50"})];
+  const sum = two.map((l, i) => Core.thickSummaryRow(l, i));
+  const b2 = build(two, {App: "t", ...Core.thickToMeta(two)}, Core.mergeExtraSheets([], sum, []));
+  for (const dropMeta of [false, true]) {
+    const out = reopenSave(b2, {dropMeta, edit: l => { l.splice(0, 1); }});
+    const ls = reopen(out);
+    assert.equal(ls.length, 1);
+    assert.deepEqual([ls[0].material, ls[0].slot_name, ls[0].slot_no, ls[0].end_thk], ["CBP", "CBP_50", "5", "12"], `delete first (dropMeta ${dropMeta})`);
+  }
+}
+// (c) memo-only edit keeps slot and thickness
+{
+  const l = reopen(reopenSave(base, {edit: l => { l[0].notes = "memo only"; }}))[1];
+  assert.deepEqual([l.slot_no, l.slot_name, l.slot_tf, l.start_thk, l.end_thk], ["17", "TAPC_100", "100", "1", "31"]);
+}
 console.log("thick_slot_keep ok");
