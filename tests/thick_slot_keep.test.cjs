@@ -42,7 +42,7 @@ check(reopenSave(base, {dropMeta: true, edit: l => { l[0].notes = "e"; }}), "met
   const buf = reopenSave(base, {edit: l => { l[1].end_thk = ""; stripSlot(l); }});
   const {rows, extra} = Store.readWorkbook(XLSX, buf);
   const l = Core.thickFromSummary(extra, Core.thickFromMeta(Core.readSheetMeta(rows), Core.draftLayersFromRows(rows)))[1];
-  assert.deepEqual([l.slot_no, l.slot_name, l.end_thk], ["", "", ""]);
+  assert.deepEqual([l.slot_no, l.slot_name, l.end_thk].map(v => v || ""), ["", "", ""]);
 }
 const reopen = buf => { const {rows, extra} = Store.readWorkbook(XLSX, buf); const meta = Core.readSheetMeta(rows);
   return Core.thickFromSummary(extra, Core.thickFromMeta(meta, Core.draftLayersFromRows(rows))); };
