@@ -36,9 +36,7 @@ const base = build(orig, {App: "t", ...Core.thickToMeta(orig)}, Core.mergeExtraS
 check(base, "fixture");
 const stripSlot = ls => ls.forEach(l => { l.slot_no = ""; l.slot_name = ""; l.slot_tf = ""; });
 check(reopenSave(base, {edit: l => { l[0].notes = "edited"; }}), "plain edit");
-check(reopenSave(base, {edit: l => { l[0].notes = "edited"; stripSlot(l); }}), "slot blanked at save");
 check(reopenSave(base, {dropMeta: true, edit: l => { l[0].notes = "e"; }}), "meta lacks ThickSensors -> restored from summary");
-check(reopenSave(base, {dropMeta: true, edit: stripSlot}), "meta missing + blank", false);
 // blank slot/thk at save is the new truth (no merge-back): reopening shows them blank
 {
   const buf = reopenSave(base, {edit: l => { l[1].end_thk = ""; stripSlot(l); }});
