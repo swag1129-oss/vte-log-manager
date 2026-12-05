@@ -32,10 +32,13 @@ assert.equal(T.matCheck(L("Al", "20"), S("", 20)).state, "none");
 
 // stamping from /live; finished layers are not touched; old server (no material_name) leaves layer alone
 const lp = {C: {material_no: 18, material_name: "Irppy3_150", material_tooling: 150}};
-const run = L("Irppy3_100", "100"); T.stampSlot(run, lp);
+const run = L("Irppy3_100", "100", {started_ms: 1}); T.stampSlot(run, lp);
 assert.equal(T.matCheckLayer(run).state, "bad");
-const done = L("Irppy3_100", "100", {ended_ms: 5}); T.stampSlot(done, lp); assert.equal(done.slot_name, undefined);
-const old = L("Irppy3_100", "100"); T.stampSlot(old, {C: {material_no: 18}}); assert.equal(old.slot_name, undefined);
+// prepared ahead (not started): never stamped, so saving it is not blocked (A 12-05)
+const ahead = L("Irppy3_100", "100"); T.stampSlot(ahead, lp); assert.equal(ahead.slot_name, undefined);
+assert.notEqual(T.matCheckLayer(ahead).state, "bad");
+const done = L("Irppy3_100", "100", {started_ms: 1, ended_ms: 5}); T.stampSlot(done, lp); assert.equal(done.slot_name, undefined);
+const old = L("Irppy3_100", "100", {started_ms: 1}); T.stampSlot(old, {C: {material_no: 18}}); assert.equal(old.slot_name, undefined);
 assert.equal(T.matCheckLayer(old).state, "none");
 
 // xlsx summary: new columns appended, old ones keep their positions; meta round trip

@@ -72,8 +72,9 @@
     return {state: "bad", text: `861 ${layer.sensor_port}#${slot.no} ${nm} (TF ${fmt(slot.tooling)}) ≠ 선택 ${mat} (TF ${fmt(layer.tooling_factor)})`};
   }
   // Remember the slot a layer was recorded against (running/preheating layers only; finished layers keep what they had).
+  // A 12-05: layers set up in advance (not started) are not stamped/blocked — the 861 is still on the current layer's slot.
   function stampSlot(layer, livePorts) {
-    if (!layer || layer.ended_ms) return;
+    if (!layer || layer.ended_ms || !layer.started_ms) return;
     const s = slotOf(layer, livePorts);
     if (s) { layer.slot_no = s.no === null || s.no === undefined ? "" : String(s.no); layer.slot_name = s.name === null || s.name === undefined ? "" : String(s.name); layer.slot_tf = s.tooling === null || s.tooling === undefined ? "" : String(s.tooling); }
   }
@@ -587,7 +588,14 @@
       const lp = await live();
       if (lp) for (const l of ctx.layers()) stampSlot(l, lp);
       for (const el of mats) {
-        const ls = ctx.layers(), rs = String(el.dataset.matwarn).split(",").map(Number).map(j => ls[j]).filter(l => l && l.sensor_port && !l.ended_ms).map(matCheckLayer).filter(r => r.state !== "ok");
+        const ls = ctx.layers(), mem = String(el.dataset.matwarn).split(",").map(Number).map(j => ls[j]).filter(l => l && l.sensor_port && !l.ended_ms);
+        // started layers: checked against the slot they ran on (red when different);
+        // not started: informational grey note against the slot the 861 is on right now (it will change before this layer runs).
+        const rs = mem.map(l => {
+          if (l.started_ms) return matCheckLayer(l);
+          const r = matCheck(l, slotOf(l, lp));
+          return r.state === "bad" ? {state: "pre", text: "시작 전 · 지금 " + r.text.replace(/ ≠ .*/, "") + " — 시작할 때 슬롯 확인"} : {state: "ok", text: ""};
+        }).filter(r => r.state !== "ok" && r.state !== "none" || (r.state === "none" && mem.some(l => l.started_ms)));
         el.textContent = rs.map(r => r.text).join(" / ");
         el.style.color = rs.some(r => r.state === "bad") ? "#d33" : "#888";
         el.style.fontWeight = rs.some(r => r.state === "bad") ? "600" : "";

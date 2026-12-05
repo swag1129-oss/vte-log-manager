@@ -791,7 +791,7 @@
       if (halfFilled) return err("공증착 재료마다 재료명과 부피비(%)를 입력해 주세요.");
       if (Thick.enabled()) {
         try { const lp = await Thick.live(); if (lp) layers.forEach(l => Thick.stampSlot(l, lp)); } catch (e) { /* offline: use the last stamped slot */ }
-        const bad = layers.map(l => ({l, r: Thick.matCheckLayer(l)})).filter(x => x.r.state === "bad");
+        const bad = layers.filter(l => l.started_ms).map(l => ({l, r: Thick.matCheckLayer(l)})).filter(x => x.r.state === "bad");   // layers prepared ahead are not checked
         if (bad.length && !confirm(`861 슬롯과 선택한 재료가 달라요.\n${bad.map(x => x.r.text).join("\n")}\n그래도 저장할까요?`)) { showSaved(""); return; }
       }
       const isTooling = d.type === "툴링";
