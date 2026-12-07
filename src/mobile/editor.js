@@ -556,10 +556,16 @@
         if (l && l.sensor_port) Thick.setTarget(l.sensor_port, l.material, Core.toFloat(l.monitor), 0, draft.createdAt);
       },
       autoEnd(i, evMs) {
-        const l = draft && draft.layers[i];
-        if (!l || !l.started_ms || l.ended_ms || evMs <= l.started_ms) return;
-        Object.assign(l, {ended_at: nowText(new Date(evMs)), ended_ms: evMs, auto_end: "1", auto_end_skip_ms: evMs, end_thk: "", end_rate: "", end_pending: "1", mon_diff: "", avg_rate: "", heat: "", heat_delta: "", collapsed: true});
-        if (Thick.enabled() && l.sensor_port) Thick.clearTarget(l.sensor_port, l.material);
+        const l0 = draft && draft.layers[i];
+        if (!l0 || !l0.started_ms || l0.ended_ms || evMs <= l0.started_ms) return;
+        // Co-dep: the first member's shutter close ends the whole block (as autoStart starts it). Members whose own 861 has no
+        // shutter output never got a stop and stayed "running", so a later Zero on that monitor made their thickness negative (12-04 log).
+        for (const j of blockOf(i)) {
+          const l = draft.layers[j];
+          if (!l || !l.started_ms || l.ended_ms) continue;
+          Object.assign(l, {ended_at: nowText(new Date(evMs)), ended_ms: evMs, auto_end: "1", auto_end_skip_ms: evMs, end_thk: "", end_rate: "", end_pending: "1", mon_diff: "", avg_rate: "", heat: "", heat_delta: "", collapsed: true});
+          if (Thick.enabled() && l.sensor_port) Thick.clearTarget(l.sensor_port, l.material);
+        }
         persist(); refreshCard(i); renderStructure(); syncRunningState();
       },
       set(i, patch) { if (!draft || !draft.layers[i]) return; Object.assign(draft.layers[i], patch); persist(); patchCard(i); }
