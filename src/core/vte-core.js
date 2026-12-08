@@ -856,7 +856,9 @@
     if (!old) return oldAoa;
     const key = r => `${r[3]}|${r[4]}`;
     const fresh = new Set(newSummary.map(key));
-    const summary = [...newSummary, ...old.summary.filter(r => !fresh.has(key(r)))];
+    // The draft is the truth: rows of layers that are no longer in it (deleted layers, or rows of another log pulled in from a
+    // stale phone cache — 11-20 CBP log carried 7 rows of the 11-17 logs) are dropped. Old rows survive only when nothing new was written.
+    const summary = newSummary.length ? [...newSummary] : old.summary.filter(r => !fresh.has(key(r)));
     const seen = new Set();
     const merged = [];
     for (const r of [...old.series, ...newSeries]) {
@@ -866,10 +868,11 @@
       merged.push(r.slice());
     }
     merged.sort((x, y) => String(x[1]).localeCompare(String(y[1])) || Number(x[3]) - Number(y[3]));
-    for (const r of merged) {
-      const t = Number(r[3]) * 1000;
-      const hit = summary.find(s => s[3] === r[1] && Number(s[16]) && t >= Number(s[16]) - 200000 && t <= (Number(s[17]) || Date.now() + 86400000) + 200000);
-      if (hit) r[0] = hit[0];
+    const inLayer = r => { const t = Number(r[3]) * 1000; return summary.find(s => s[3] === r[1] && Number(s[16]) && t >= Number(s[16]) - 200000 && t <= (Number(s[17]) || Date.now() + 86400000) + 200000); };
+    for (let k = merged.length - 1; k >= 0; k--) {
+      const hit = inLayer(merged[k]);
+      if (hit) merged[k][0] = hit[0];
+      else if (newSummary.length) merged.splice(k, 1);   // series of a layer no longer in this log
     }
     const width = Math.max(SERIES_HEAD.length, ...merged.map(r => r.length));
     return [SUMMARY_HEAD, ...summary, [], SERIES_HEAD, ...merged.map(r => Array.from({length: width}, (_, c) => (r[c] === undefined ? null : r[c])))];
