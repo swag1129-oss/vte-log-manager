@@ -809,6 +809,14 @@
         : {App: `VTE Log PWA ${config.version}`, Author: author(), Device: deviceName(), "Created At": d.createdAt, Preset: d.preset};
       meta[Core.PROCESS_ID_KEY] = Core.keepProcessId(editing && editing.meta, d.date, tag);
       layers.forEach(l => { if (l.det_ms && !l.det_power) l.det_power = String(l.start_power || ""); if (l.det_ms && !l.det_temp) l.det_temp = String(l.start_temp || ""); });
+      // Co-dep vol% used to be written only while the co-dep chart was on screen when the block finished (12-08: 25 blank cells).
+      // Fill it at save time from each member's monitor gain x ratio, same formula as the chart.
+      if (Thick.enabled()) for (const b of blocks()) {
+        const ms = b.map(j => layers[j]);
+        if (b.length < 2 || !ms.every(m => m.ended_ms && Core.toFloat(m.mon_diff) !== null)) continue;
+        const dd = Thick.codepDoping(ms.map(m => ({...m, dThk: Core.toFloat(m.mon_diff)})));
+        if (dd.cum && !dd.shared) dd.cum.forEach((v, k) => { if (!ms[k].codep_cv) ms[k].codep_cv = Thick.fmtNum(v, 2); });
+      }
       Object.assign(meta, Core.maskHoldersToMeta(d.maskHolders), Core.samplesToMeta(layers, d.maskHolders), Core.thickToMeta(layers));
       const sheet = Core.buildProcessLogSheet({isTooling, layers: Core.draftLayersToEditorRows(layers), memo: d.memo, meta, timeTag: tag});
       let extraSheets;
