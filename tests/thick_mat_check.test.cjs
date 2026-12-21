@@ -44,12 +44,24 @@ assert.equal(T.matCheckLayer(old).state, "none");
 // xlsx summary: new columns appended, old ones keep their positions; meta round trip
 const row = Core.thickSummaryRow(run, 0);
 const h = Core.SUMMARY_HEAD, n = h.length;
-assert.deepEqual(h.slice(-3), ["861 slot", "861 name", "861 tooling"]);
+assert.deepEqual(h.slice(19, 22), ["861 slot", "861 name", "861 tooling"]);
 assert.equal(h[0], "Layer"); assert.equal(h[18], "Codep cum vol% (real)");
-assert.deepEqual(row.slice(n - 3), ["18", "Irppy3_150", "150"]);
+assert.deepEqual(row.slice(19, 22), ["18", "Irppy3_150", "150"]);
 const back = Core.thickFromMeta({[Core.THICK_KEY]: Core.thickToMeta([run])[Core.THICK_KEY]}, [L("Irppy3_100", "100")])[0];
 assert.equal(back.slot_name, "Irppy3_150"); assert.equal(back.slot_tf, "150");
 // an old-format sheet (16 summary columns) still parses and merges
 const oldSheet = [h.slice(0, 19), [1, "X", "O1", "C", "t", "t", "", "", "", "", "", "", "", "", "", "", 1000, 2000, ""], [], Core.SERIES_HEAD];
 assert.ok(Core.thickSheetParse(oldSheet));
 console.log("thick_mat_check ok");
+
+// crystal life/freq (12-22): server /layers xtal_* -> layer -> xlsx columns 22..25, meta round trip
+{
+  const lp = T.layerPatch({}, {t0: 10, xtal_health0: 96, xtal_freq0: 5930716.4});
+  assert.equal(lp.xtal_h0, "96"); assert.equal(lp.xtal_f0, "5930716");
+  assert.deepEqual(Core.SUMMARY_HEAD.slice(22, 26), ["Crystal life start (%)", "Crystal life end (%)", "Crystal freq start (Hz)", "Crystal freq end (Hz)"]);
+  const x = Object.assign(L("TAPC_100", "100", {started_ms: 1, ended_ms: 5}), {xtal_h0: "96", xtal_h1: "95", xtal_f0: "5930716", xtal_f1: "5929718"});
+  assert.deepEqual(Core.thickSummaryRow(x, 0).slice(22, 26), ["96", "95", "5930716", "5929718"]);
+  const xb = Core.thickFromMeta({[Core.THICK_KEY]: Core.thickToMeta([x])[Core.THICK_KEY]}, [L("TAPC_100", "100")])[0];
+  assert.equal(xb.xtal_f1, "5929718");
+}
+console.log("thick xtal ok");

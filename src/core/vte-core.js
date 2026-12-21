@@ -727,7 +727,7 @@
   const THICK_KEY = "ThickSensors";
   const THICK_SHEET = "ThickMon";
   // meta short key -> draft layer key
-  const THICK_FIELDS = {s: "sensor_port", sn: "slot_no", sm: "slot_name", st: "slot_tf", a: "start_thk", b: "end_thk", d: "mon_diff", r: "avg_rate", dp: "det_power", dt: "det_temp", h: "heat", hd: "heat_delta", cv: "codep_cv"};
+  const THICK_FIELDS = {s: "sensor_port", sn: "slot_no", sm: "slot_name", st: "slot_tf", a: "start_thk", b: "end_thk", d: "mon_diff", r: "avg_rate", dp: "det_power", dt: "det_temp", h: "heat", hd: "heat_delta", cv: "codep_cv", xh0: "xtal_h0", xh1: "xtal_h1", xf0: "xtal_f0", xf1: "xtal_f1"};
   function thickToMeta(layers) {
     const items = [];
     (layers || []).forEach((l, i) => {
@@ -757,7 +757,7 @@
     return layers;
   }
   // ThickMon summary column -> draft layer key (columns after Layer/Material/Source/Sensor/Start/End).
-  const SUMMARY_FIELDS = {6: "start_thk", 7: "end_thk", 8: "mon_diff", 9: "avg_rate", 10: "end_rate", 12: "det_power", 13: "det_temp", 18: "codep_cv", 19: "slot_no", 20: "slot_name", 21: "slot_tf"};
+  const SUMMARY_FIELDS = {6: "start_thk", 7: "end_thk", 8: "mon_diff", 9: "avg_rate", 10: "end_rate", 12: "det_power", 13: "det_temp", 18: "codep_cv", 19: "slot_no", 20: "slot_name", 21: "slot_tf", 22: "xtal_h0", 23: "xtal_h1", 24: "xtal_f0", 25: "xtal_f1"};
   // Fill still-empty thick fields from the file's ThickMon summary. A row matches a layer only by sensor + start epoch (exact);
   // a layer with no sensor/start at all (meta lost) falls back to layer number + material + source port. Never overwrites a value.
   function thickFromSummary(extra, layers) {
@@ -828,7 +828,7 @@
     return {delta, suspect: delta >= drop};
   }
   const SUMMARY_HEAD = ["Layer", "Material", "Source", "Sensor", "Start", "End", "Start thk (nm)", "End thk (nm)", "Monitor thk (nm)", "Mean rate (A/s)", "End rate (A/s)",
-    "Deposition start", "Start power", "Start temp", "Heat check", "Heat drop (nm)", "Start epoch (ms)", "End epoch (ms)", "Codep cum vol% (real)", "861 slot", "861 name", "861 tooling"];
+    "Deposition start", "Start power", "Start temp", "Heat check", "Heat drop (nm)", "Start epoch (ms)", "End epoch (ms)", "Codep cum vol% (real)", "861 slot", "861 name", "861 tooling", "Crystal life start (%)", "Crystal life end (%)", "Crystal freq start (Hz)", "Crystal freq end (Hz)"];
   const SERIES_HEAD = ["Layer", "Sensor", "Time", "Epoch (s)", "Thickness median 5s (nm)", "Rate fit 10s (A/s)", "Raw RS232 rate (A/s, untrusted)", "Power (%)", "Flag"];
   const blankRow = r => !r || r.every(c => c === null || c === undefined || c === "");
   // Existing sheet -> {summary, series} without header rows. Anything unrecognised returns null so the caller keeps the sheet untouched.
@@ -843,7 +843,8 @@
   function thickSummaryRow(l, i) {
     return [i + 1, l.material || "", l.port || "", l.sensor_port, l.started_at || "", l.ended_at || "", l.start_thk || "", l.end_thk || "", l.mon_diff || "", l.avg_rate || "",
       l.end_rate || "", l.det_ms ? new Date(l.det_ms).toTimeString().slice(0, 8) : "", l.det_power || "", l.det_temp || "",
-      l.heat === "1" ? "suspect" : l.heat === "0" ? "ok" : "", l.heat_delta || "", l.started_ms || "", l.ended_ms || "", l.codep_cv || "", l.slot_no || "", l.slot_name || "", l.slot_tf || ""];
+      l.heat === "1" ? "suspect" : l.heat === "0" ? "ok" : "", l.heat_delta || "", l.started_ms || "", l.ended_ms || "", l.codep_cv || "", l.slot_no || "", l.slot_name || "", l.slot_tf || "",
+      l.xtal_h0 || "", l.xtal_h1 || "", l.xtal_f0 || "", l.xtal_f1 || ""];
   }
   function thickSeriesRows(l, i, rows) {
     const d = l.sensor_port === "D", m861 = r => String(r.model) === "861";

@@ -166,10 +166,12 @@
     if (!m) return p;
     const put = (k, v, d) => { if (!l[k] && num(v) !== null) p[k] = fmtNum(num(v), d); };
     put("start_thk", m.thk0_nm, 2); put("start_power", m.p0, 1); put("start_temp", m.temp0, 1);
+    put("xtal_h0", m.xtal_health0, 0); put("xtal_f0", m.xtal_freq0, 0);  // crystal life (%) / frequency (Hz) at start, server median of 30 s
     if (!l.det_ms) { p.det_ms = Math.round(m.t0 * 1000); if (!l.det_power && num(m.p0) !== null) p.det_power = fmtNum(num(m.p0), 1); if (!l.det_temp && num(m.temp0) !== null) p.det_temp = fmtNum(num(m.temp0), 1); }
     if (l.ended_ms && !m.partial && Math.abs(m.t1 * 1000 - l.ended_ms) <= MATCH_S * 1000) {
       put("end_thk", m.thk1_nm, 2); put("end_rate", m.rate_end, 3); put("end_power", m.p1, 1); put("end_temp", m.temp1, 1);
       put("avg_rate", m.rate_avg, 3); put("mon_diff", m.dthk_nm, 2);
+      put("xtal_h1", m.xtal_health1, 0); put("xtal_f1", m.xtal_freq1, 0);
     }
     return p;
   }

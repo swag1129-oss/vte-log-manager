@@ -29,7 +29,7 @@ const check = (buf, why, metaToo = true) => {
   const l = Core.thickFromMeta(Core.readSheetMeta(rows), Core.draftLayersFromRows(rows))[1];
   if (metaToo) assert.deepEqual([l.slot_no, l.slot_name, l.slot_tf], ["17", "TAPC_100", "100"], `${why}: meta`);
   const s = Core.thickSheetParse(extra.find(x => x.name === "ThickMon").aoa).summary[0];
-  assert.deepEqual(s.slice(-3), ["17", "TAPC_100", "100"], `${why}: summary`);
+  assert.deepEqual(s.slice(19, 22), ["17", "TAPC_100", "100"], `${why}: summary`);
   assert.deepEqual([s[6], s[7], s[8], s[9]], ["1", "31", "30", "0.5"], `${why}: other summary cols`);
 };
 const base = build(orig, {App: "t", ...Core.thickToMeta(orig)}, Core.mergeExtraSheets([], [origSum], origSeries));
