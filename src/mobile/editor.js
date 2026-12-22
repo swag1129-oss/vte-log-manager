@@ -560,6 +560,20 @@
         }
         persist(); refreshCard(i); renderStructure(); syncRunningState();
       },
+      since: () => { const t = draft ? new Date(String(draft.createdAt || "").replace(" ", "T")).getTime() : NaN; return Number.isFinite(t) ? t : 0; },
+      // A finished deposition found on the server afterwards: times and values as recorded there, no target alert.
+      missed(i, run, runs) {
+        if (!draft || !draft.layers[i] || draft.layers[i].started_ms) return;
+        const t0 = Math.round(run.t0 * 1000), t1 = Math.round(run.t1 * 1000);
+        for (const j of blockOf(i)) {
+          const l = draft.layers[j], m = j === i ? run : Thick.matchLayer(runs[l.sensor_port], l.sensor_port, t0);
+          Object.assign(l, {started_at: nowText(new Date(t0)), started_ms: t0, auto_start: "1", auto_skip_ms: t0, start_pending: "1", ended_at: nowText(new Date(t1)), ended_ms: t1, auto_end: "1", auto_end_skip_ms: t1, end_pending: "1", collapsed: true});
+          if (l.sensor_port) { l.start_thk = l.start_thk || "0"; l.start_zero = "1"; }
+          if (m) Object.assign(l, {slot_no: String(m.material_no ?? ""), slot_name: String(m.material_name ?? ""), slot_tf: String(m.material_tooling ?? "")}, Thick.layerPatch(l, m));
+        }
+        persist(); refreshCard(i); renderStructure(); syncRunningState();
+        showSaved("앱이 꺼진 동안 한 증착을 서버 기록에서 채웠어요");
+      },
       zeroTarget(i) {
         const l = draft && draft.layers[i];
         if (l && l.sensor_port) Thick.setTarget(l.sensor_port, l.material, Core.toFloat(l.monitor), 0, draft.createdAt);
@@ -795,6 +809,8 @@
     }
     async function uploadDraftInner(mode) {
       const d = draft;
+      // Opened just to save: fill in depositions that ran while the app was closed, then let the chart pass add rates and temperatures.
+      if (Thick.enabled() && await Thick.backfill(thickCtx, true)) await Thick.refresh(thickCtx);
       const err = msg => { $("#editorError").textContent = msg; showSaved(""); alert(msg); };
       showSaved("저장 중…");
       if (!/^\d{6}$/.test(d.date)) return err("날짜를 YYMMDD 6자리로 입력해 주세요.");

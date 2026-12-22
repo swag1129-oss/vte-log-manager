@@ -192,6 +192,62 @@
     return null;
   }
   const num = v => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
+  // Depositions the phone missed because the app was closed: the pre-Start watch only looks back PRE_MS (12-22 Al: opened 28 s too late).
+  // A run belongs to an unstarted layer when port and 861 slot name match and it began after the log was made / after the port's last layer
+  // and within MISSED_MS of the log's last activity. `runs` = finished shutter layers from the server.
+  const MISSED_MS = 3 * 3600000;
+  function missedWindow(l, layers, since) {
+    if (!l || l.started_ms || !l.sensor_port || !String(l.material || "").trim()) return null;
+    const last = x => Math.max(x.started_ms || 0, x.ended_ms || 0);
+    const all = (layers || []).filter(Boolean), same = all.filter(x => x.sensor_port === l.sensor_port);
+    if (same.some(x => x.started_ms && !x.ended_ms)) return null;
+    const base = Math.max(since || 0, ...all.map(last));
+    return base ? {from: Math.max(since || 0, l.auto_skip_ms || 0, ...same.map(last)), to: base + MISSED_MS} : null;
+  }
+  function missedRun(l, layers, runs, since, now) {
+    const w = missedWindow(l, layers, since);
+    if (!w || !w.from) return null;
+    const hits = (runs || []).filter(r => r && r.port === l.sensor_port && r.source === "shutter" && !r.partial && r.t1 && r.t0 * 1000 > w.from && r.t0 * 1000 <= w.to
+      && r.t1 * 1000 <= now - BLIP_MS && (r.t1 - r.t0) * 1000 > BLIP_MS && r.material_name && sameMat(l.material, r.material_name)).sort((a, b) => a.t0 - b.t0);
+    // Several layers of this material may still be waiting: each takes its own run in order; with more runs than layers the earliest ones were false starts.
+    const waiting = layers.filter(x => x && !x.started_ms && x.sensor_port === l.sensor_port && sameMat(x.material, l.material)).length;
+    return hits.length ? hits[Math.max(0, hits.length - waiting)] : null;
+  }
+  // Still depositing, but opened longer ago than the pre-Start watch can see.
+  function missedRunning(l, layers, events, slotName, since, now) {
+    const w = missedWindow(l, layers, since);
+    if (!w || !w.from || !slotName || !sameMat(l.material, slotName)) return null;
+    const ev = (events || []).filter(e => e && e.port === l.sensor_port && !e.blip && (e.kind === "shutter_open" || e.kind === "shutter_close")).sort((a, b) => a.ts - b.ts);
+    const e = ev[ev.length - 1], ms = e ? Math.round(e.ts * 1000) : 0;
+    return e && e.kind === "shutter_open" && ms > w.from && ms <= w.to && ms <= now - PRE_MS ? ms : null;
+  }
+  let missedAt = 0, missedBusy = null;
+  // ctx: {layers(), since(), missed(i, run, runsByPort), autoStart(i, ms)}. Returns how many layers were filled in.
+  function backfill(ctx, force = false) {
+    if (!enabled() || !ctx.missed) return Promise.resolve(0);
+    if (missedBusy) return missedBusy;
+    if (!force && Date.now() - missedAt < 60000) return Promise.resolve(0);
+    missedAt = Date.now();
+    missedBusy = (async () => {
+      const layers = ctx.layers(), since = ctx.since(), now = Date.now(), runs = {}, events = {};
+      const waiting = layers.filter(l => missedWindow(l, layers, since));
+      if (!waiting.length) return 0;
+      const lo = Math.min(...waiting.map(l => missedWindow(l, layers, since).from)), hi = Math.min(now, Math.max(...waiting.map(l => missedWindow(l, layers, since).to)));
+      if (!lo || hi <= lo) return 0;
+      const ports = [...new Set(layers.filter(l => l && l.sensor_port).map(l => l.sensor_port))];
+      const [lp] = await Promise.all([live(), ...ports.map(async p => { [runs[p], events[p]] = await Promise.all([layersRange(p, lo, hi, 6000), eventsRange(p, lo, now, 6000)]); })]);
+      let n = 0;
+      for (let i = 0; i < layers.length; i++) {
+        if (ctx.layers() !== layers) break;  // another log was opened meanwhile
+        const l = layers[i], p = l && l.sensor_port, run = p ? missedRun(l, layers, runs[p], since, now) : null;
+        if (run) { ctx.missed(i, run, runs); n++; continue; }
+        const ms = p ? missedRunning(l, layers, events[p], lp && lp[p] && lp[p].material_name, since, now) : null;
+        if (ms) { ctx.autoStart(i, ms); n++; }
+      }
+      return n;
+    })().catch(() => 0).finally(() => { missedBusy = null; });
+    return missedBusy;
+  }
   // Values for the form: thickness (5 s median) in nm, rate_fit (adaptive 10-60 s slope of it) in Å/s, power in %. Raw RS232 `rate` is never used for autofill.
   async function snapshot(port) {
     let lp = await live();
@@ -584,6 +640,7 @@
   let timer = null, wakeBound = false, curCtx = null, curActive = null;
   async function refresh(ctx, root = document) {
     if (!enabled()) return;
+    await backfill(ctx);
     const warns = [...root.querySelectorAll("[data-thickwarn]")];
     const badges = [...root.querySelectorAll("[data-thickhealth]")];
     const mats = [...root.querySelectorAll("[data-matwarn]")];
@@ -833,5 +890,5 @@
     return rows.filter((r, i) => i % step === 0 || r.flag);
   }
 
-  root.VTEThick = {powerAt, isPreWatched, togglePreWatch, findAutoStart, findAutoStop, zeroEvent, SOURCE_SENSOR, applyConfig, resetConfig, ensureConfig, matchLayer, layerPatch, eventStart, eventStop, layersRange, eventsRange, sensorFor, autoSensor, fillSensors, sensorWarning, sharedSensorNote, matCheck, matCheckLayer, stampSlot, slotOf, layerSlot, analyze, tempAt, tempSource, rowAt, codepDoping, dopingTexts, MEMBER_COLORS, SENSORS, enabled, url, KEY, TOKEN_KEY, lastPost, postJson, getJson, live, range, snapshot, setTarget, clearTarget, healthBadge, series, layerSeries, watch, stop, refresh, drawChart, chartTitle, fmtNum};
+  root.VTEThick = {powerAt, isPreWatched, togglePreWatch, findAutoStart, findAutoStop, zeroEvent, SOURCE_SENSOR, applyConfig, resetConfig, ensureConfig, matchLayer, layerPatch, missedRun, missedRunning, backfill, eventStart, eventStop, layersRange, eventsRange, sensorFor, autoSensor, fillSensors, sensorWarning, sharedSensorNote, matCheck, matCheckLayer, stampSlot, slotOf, layerSlot, analyze, tempAt, tempSource, rowAt, codepDoping, dopingTexts, MEMBER_COLORS, SENSORS, enabled, url, KEY, TOKEN_KEY, lastPost, postJson, getJson, live, range, snapshot, setTarget, clearTarget, healthBadge, series, layerSeries, watch, stop, refresh, drawChart, chartTitle, fmtNum};
 })(typeof globalThis !== "undefined" ? globalThis : this);
