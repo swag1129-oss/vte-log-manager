@@ -24,7 +24,7 @@
     const savePrefix = () => (testMode() ? TEST_PREFIX : "");
     // ---------- co-deposition groups ----------
     // A co-dep card is consecutive layers sharing `codep`; these fields are kept identical across its members.
-    const SHARED_KEYS = ["mask", "codep_total", "codep_rate", "started_at", "ended_at", "started_ms", "ended_ms", "start_pressure", "end_pressure", "notes", "collapsed", "settings_open"];
+    const SHARED_KEYS = ["mask", "codep_total", "codep_rate", "started_at", "ended_at", "started_ms", "ended_ms", "start_pressure", "end_pressure", "notes", "collapsed", "settings_open", "manual_open"];
     function blocks() {
       const out = [];
       draft.layers.forEach((l, i) => {
@@ -505,6 +505,14 @@
               <input data-i="${i}" data-k="end_${k}" inputmode="${mode}" value="${esc(l[`end_${k}`] || "")}" placeholder="끝" aria-label="${label} 끝">
             </div>`;
     }
+    // Start/end values are normally filled in by the monitor server, so their input rows stay folded; the button shows what is recorded.
+    function manualToggle(l, i, members) {
+      const pair = (m, k) => (m[`start_${k}`] || m[`end_${k}`] ? [m[`start_${k}`] || "?", m[`end_${k}`]].filter(Boolean).join("→") : "");
+      const one = m => [["rate", "Å/s"], ["power", "%"], ["temp", "°C"]].map(([k, u]) => pair(m, k) && `${pair(m, k)}${u}`).filter(Boolean).join(" · ");
+      const text = members.map(m => { const t = one(m); return t && members.length > 1 ? `${m.material || "재료?"} ${t}` : t; }).filter(Boolean).join(" / ");
+      return `<button class="settings-toggle" data-act="manual" data-i="${i}">${l.manual_open ? "기록값 접기 ▴" : `기록값 ✎ ${esc(text || "압력·레이트·파워·온도·모니터")}`}</button>`;
+    }
+    const manualRows = (l, html) => `<div class="manual" ${l.manual_open ? "" : "hidden"}>${html}</div>`;
     // Thickness-monitor sensor choice (A-D) per layer; shown only when a monitor server is configured.
     let savedTimer = null;
     function showSaved(text) {
@@ -515,7 +523,8 @@
     }
     $("#editorSaved").addEventListener("click", () => showSaved(""));
     const thickSelect = (l, i) => !Thick.enabled() ? "" : `<div class="thick-row"><label>두께 센서<select data-i="${i}" data-k="sensor_port">${["", ...Thick.SENSORS].map(p => `<option ${p === (l.sensor_port || "") ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>${l.sensor_port ? `<span class="thick-status" data-thickstatus data-i="${i}"></span>` : ""}${l.sensor_port && !l.started_at && blockOf(i).length > 1 ? `<button type="button" class="link" data-act="prewatch" data-i="${i}">${Thick.isPreWatched(l) ? "예열 rate 보는 중 ✓" : "예열 rate 보기"}</button>` : ""}${l.sensor_port ? `<span class="thick-health" data-thickhealth="${esc(l.sensor_port)}"></span>` : ""}<div class="thick-warn" data-thickwarn="${blockOf(i).join(",")}"></div><div class="thick-warn" data-matwarn="${blockOf(i).join(",")}"></div></div>`;
-    const thickExtra = (l, i, merged = false) => !Thick.enabled() || !l.sensor_port ? "" : merged ? measureRow(l, i, "thk") : `${measureRow(l, i, "thk")}
+    const thkRow = (l, i) => (Thick.enabled() && l.sensor_port ? measureRow(l, i, "thk") : "");
+    const thickExtra = (l, i) => !Thick.enabled() || !l.sensor_port ? "" : `
       <div class="thick-box" data-thickbox data-i="${i}">
         <div class="thick-live">
           <div><b data-live="rate">–</b><small>지금 Å/s</small></div>
@@ -616,7 +625,8 @@
               <button data-act="start" data-i="${i}">${l.started_at ? (l.ended_at ? (l.auto_start || l.auto_end ? "▶ 시작 · 탭하면 전부 취소" : "▶ 시작 ↺") : "▶ 시작 · 탭하면 취소") : "▶ 시작"}<small>${esc((l.started_at || "").slice(11))}</small></button>
               <button data-act="end" data-i="${i}">${l.ended_at ? "■ 끝 · 탭하면 취소" : "■ 끝"}<small>${esc((l.ended_at || "").slice(11))}</small></button>
             </div>
-            ${["pressure", "rate", "power", "temp"].map(k => measureRow(l, i, k)).join("")}
+            ${manualToggle(l, i, [l])}
+            ${manualRows(l, ["pressure", "rate", "power", "temp"].map(k => measureRow(l, i, k)).join("") + thkRow(l, i))}
             ${thickExtra(l, i)}
             ${isTooling ? `<div class="grid2 tight" style="margin-top:6px">${input("measured_actual", "실측 두께(nm)")}<span></span></div>` : ""}
           </div>
@@ -682,12 +692,12 @@
               <button data-act="start" data-i="${i}">${l.started_at ? (l.ended_at ? (l.auto_start || l.auto_end ? "▶ 시작 · 탭하면 전부 취소" : "▶ 시작 ↺") : "▶ 시작 · 탭하면 취소") : "▶ 시작"}<small>${esc((l.started_at || "").slice(11))}</small></button>
               <button data-act="end" data-i="${i}">${l.ended_at ? "■ 끝 · 탭하면 취소" : "■ 끝"}<small>${esc((l.ended_at || "").slice(11))}</small></button>
             </div>
-            ${measureRow(l, i, "pressure")}
+            ${manualToggle(l, i, members.map(([, m]) => m))}
+            ${manualRows(l, measureRow(l, i, "pressure"))}
             ${members.map(([j, m]) => `
             <div class="codep-sub"><span class="mat">${esc(m.material || "재료?")}</span> <span class="port">${esc(m.port || "")}</span></div>
             ${thickSelect(m, j)}
-            ${["rate", "power", "temp"].map(k => measureRow(m, j, k)).join("")}
-            ${thickExtra(m, j, true)}
+            ${manualRows(l, ["rate", "power", "temp"].map(k => measureRow(m, j, k)).join("") + thkRow(m, j))}
             ${isTooling ? `<div class="grid2 tight" style="margin-top:6px"><label>실측 두께(nm)<input data-i="${j}" data-k="measured_actual" inputmode="decimal" value="${esc(m.measured_actual || "")}"></label><span></span></div>` : ""}`).join("")}
             ${codepChart(members)}
             <div class="calc-hint" data-dope="${i}">${esc(dopingText(idx))}</div>
@@ -1105,6 +1115,11 @@
           const card = layers[i], idx = blockOf(i);
           const defaultOpen = idx.some(j => !String(layers[j].material || "").trim());
           setShared(i, "settings_open", !(card.settings_open ?? defaultOpen));
+          persist();
+          return refreshCard(i);
+        }
+        if (act === "manual") {
+          setShared(i, "manual_open", !layers[i].manual_open);
           persist();
           return refreshCard(i);
         }
