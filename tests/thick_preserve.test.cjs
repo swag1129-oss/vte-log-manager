@@ -37,6 +37,11 @@ assert.equal(Core.detectStart(ramp.filter(p => p.ts < 115)), null, "not held 10 
 assert.equal(Core.heatCheck([{thk_med: 40}, {thk_med: 39.5}, {thk_med: 39.8}], "40").suspect, true);
 assert.equal(Core.heatCheck([{thk_med: 40}, {thk_med: 39.9}], "40").suspect, false);
 assert.equal(Core.heatCheck([{thk_med: 40}, {thk_med: 0, flag: "reset"}], "40").delta, 0, "a reset is not heat");
+// Reset row without its flag (12-22 CBP log), real slow falls, and stored false warnings.
+assert.equal(Core.heatCheck([{thk_med: 40.7}, {thk_med: 41.85}, {thk_med: 0.01}, {thk_med: 0.02}], "40.67").suspect, false, "unflagged reset is not heat");
+assert.equal(Core.heatCheck([{thk_med: 40.2}, {thk_med: 0.01}], "40.67").suspect, true, "a fall before the reset still counts");
+assert.equal(Core.heatCheck([{thk_med: 0.9}, {thk_med: 0.7}, {thk_med: 0.5}], "1").suspect, true, "slow fall on a thin layer");
+assert.equal(Core.heatIsReset("40.67", "40.66"), true); assert.equal(Core.heatIsReset("40.67", "3.2"), false); assert.equal(Core.heatIsReset("0.6", "0.4"), false);
 
 // ---- new format: ThickMon survives save -> reopen -> save, with and without the server
 const mk = (material, port, extra = {}) => ({...Core.DRAFT_LAYER_DEFAULTS, material, port, target_actual: "10", ...extra});

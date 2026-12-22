@@ -750,7 +750,7 @@
     if (l.ended_ms) {
       if (l.mon_diff) notes.push(`모니터 ${l.mon_diff} nm · 평균 ${l.avg_rate || "–"} Å/s · 끝 ${l.end_rate || "측정 중"} Å/s`);
       if (out.heatWait) notes.push(`열 영향 관찰 중 ${mmss(out.heatWait)}`);
-      else if (l.heat === "1") warn(`열 영향 의심: 끝난 뒤 ${l.heat_delta} nm 감소`);
+      else if (l.heat === "1" && !Core.heatIsReset(l.end_thk, l.heat_delta)) warn(`열 영향 의심: 끝난 뒤 ${l.heat_delta} nm 감소`);
       else if (l.heat === "0") notes.push("끝난 뒤 두께 변화 없음");
     } else if (l.started_ms) {
       if (l.start_pending) notes.push("시작값 측정 중 (Zero 후 약 3초)");

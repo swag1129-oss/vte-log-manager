@@ -814,14 +814,22 @@
     return null;
   }
   // After the end: did the monitor thickness fall (heat from the source)? rows: points after the end click; scanning stops at a reset.
+  // The reset row can reach the phone without its flag, so a fall that heat cannot make also counts as a reset: more than half of
+  // the thickness gone between two points, by 1 nm or more or down to about zero (12-22 CBP log: Zero after the end read as 40.66 nm of heat).
+  const zeroFall = (prev, v) => prev > 0.3 && v < prev / 2 && (prev - v >= 1 || Math.abs(v) <= 0.3);
+  // Same test for stored results (end thickness, recorded fall): logs saved before the fix carry the false warning.
+  const heatIsReset = (endThk, delta) => { const e = toFloat(endThk), d = toFloat(delta); return e !== null && d !== null && d >= 1 && d > e / 2; };
   function heatCheck(rows, endThk, drop = 0.3) {
     const end = toFloat(endThk);
     if (end === null) return null;
-    let min = null;
+    let min = null, prev = end;
     for (const r of rows || []) {
       if (r.flag === "reset") break;
       const v = toFloat(r.thk_med);
-      if (v !== null && (min === null || v < min)) min = v;
+      if (v === null) continue;
+      if (zeroFall(prev, v)) break;
+      prev = v;
+      if (min === null || v < min) min = v;
     }
     if (min === null) return null;
     const delta = Math.max(0, end - min);
@@ -1097,7 +1105,7 @@
     layeredToolingMeasurements, latestOf, legacyCalibrationMeta, legacyCalibrationMeasurements, emptyCalibrationMeta,
     calibrationMetaFromRows, calibrationMeasurementsFromRows, matchCalibration, noCalibration, comboLabel, mergeComboOption,
     buildFileIndex, buildCalibrationIndex,
-    DRAFT_LAYER_DEFAULTS, draftLayerToEditorRow, draftLayersToEditorRows, tagCodepRows, codepShare, CODEP_COL, readSheetMeta, thickFromSummary, THICK_KEY, THICK_SHEET, SUMMARY_HEAD, SERIES_HEAD, thickToMeta, thickFromMeta, thickItems, thickResult, cancelMark, detectStart, heatCheck, thickSheetParse, thickSheetMerge, unionExtra, thickLoss, thickPoints, thickSummaryRow, thickSeriesRows, mergeExtraSheets, editRoundTripLossy, draftLayersFromRows, presetToDraftLayers, draftLayersToPresetRows,
+    DRAFT_LAYER_DEFAULTS, draftLayerToEditorRow, draftLayersToEditorRows, tagCodepRows, codepShare, CODEP_COL, readSheetMeta, thickFromSummary, THICK_KEY, THICK_SHEET, SUMMARY_HEAD, SERIES_HEAD, thickToMeta, thickFromMeta, thickItems, thickResult, cancelMark, detectStart, heatCheck, heatIsReset, thickSheetParse, thickSheetMerge, unionExtra, thickLoss, thickPoints, thickSummaryRow, thickSeriesRows, mergeExtraSheets, editRoundTripLossy, draftLayersFromRows, presetToDraftLayers, draftLayersToPresetRows,
     buildPresetWorkbookSheets, safeFileName, pathSafe, timeTag, PROCESS_ID_KEY, processId, keepProcessId,
     setAoa, buildProcessLogSheet, processLogFolder, buildCalibrationSheet, buildStructureSheet, structureRowsFromSheet
   };

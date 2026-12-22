@@ -4,7 +4,7 @@
   const CONFIG = {
     appKey: "5rz8t9p1imu4wa9",
     defaultRoot: "/NEXT LAB/Log/A222/VTE log/VTE_MANAGER",
-    version: "2026-12-22-e58c1a21"
+    version: "2026-12-22-74030709"
   };
   const LS = {author: "vte.author", root: "vte.root"};
   const {fmt, displayDate, calcRequiredMonitor, calcMonitorRate} = VTECore;
@@ -173,7 +173,7 @@
     if (v(9) !== null) parts.push(`평균 레이트 ${esc(fmt(v(9), 3))} Å/s`);
     if (v(10) !== null) parts.push(`끝 ${esc(fmt(v(10), 3))} Å/s`);
     if (v(11) !== null) parts.push(`증착 시작 ${esc(v(11))}${v(12) !== null ? ` · P ${esc(fmt(v(12)))}` : ""}${v(13) !== null ? ` · T ${esc(fmt(v(13)))}` : ""}`);
-    if (v(14) === "suspect") parts.push(`<b class="warn">열 영향 의심 (끝난 뒤 ${esc(fmt(v(15), 2))} nm 감소)</b>`);
+    if (v(14) === "suspect" && !VTECore.heatIsReset(v(7), v(15))) parts.push(`<b class="warn">열 영향 의심 (끝난 뒤 ${esc(fmt(v(15), 2))} nm 감소)</b>`);
     return parts.length ? `<div class="thick-note">${parts.join(" · ")}</div>` : "";
   }
   function renderLogDetail(log) {
