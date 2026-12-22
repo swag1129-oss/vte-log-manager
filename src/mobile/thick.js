@@ -211,7 +211,7 @@
   const PANELS = [
     {key: "thk_med", label: "두께", unit: "nm", color: "#2b6cb0", slope: true, zero: 0.3},
     {key: "rate_fit", label: "레이트", unit: "Å/s", color: "#c05621", dots: "rate", zero: 1},
-    {key: "power", label: "파워", unit: "%", color: "#2f855a", zero: 1},
+    {key: "power", label: "파워", unit: "%", color: "#2f855a", zero: 0, minSpan: 2},  // ROI: axis fits the data (12-22 A), at least 2 %p tall
     {key: "temp", label: "온도", unit: "°C", color: "#b83280", zero: 0}
   ];
   const TEMP_KEY = "vte.chart.temp";
@@ -280,6 +280,7 @@
       const dots = !multi && p.dots && port !== "D" && !is861(rows[rows.length - 1]) ? rows.map(r => [r.ts * 1000, num(r[p.dots])]).filter(q => q[1] !== null && q[0] >= t0) : [];
       let lo = pts.length ? Math.min(...pts.map(q => q[1])) : 0, hi = pts.length ? Math.max(...pts.map(q => q[1])) : 1;
       if (hi - lo < 1e-9) { lo -= 0.5; hi += 0.5; }
+      if (p.minSpan && hi - lo < p.minSpan) { const c = (hi + lo) / 2; lo = Math.max(0, c - p.minSpan / 2); hi = lo + p.minSpan; }
       if (lo > 0 && lo < hi * p.zero) lo = 0;
       const pad = (hi - lo) * 0.06;
       hi += pad;
