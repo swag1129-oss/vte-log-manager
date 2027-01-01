@@ -529,6 +529,45 @@
     return {logs, calibrationFiles};
   }
   /*
+   * One material, many spellings (A 2027-01-01). Same key = same card: case, punctuation, and a tooling factor or source
+   * written into the name ("Mg_20_M-1", "Liq_O_9_zava") are ignored. Any other tag (_zava, _2nd) stays a separate material.
+   * Files are never renamed; each keeps its own spelling in file.material, which the sheet readers match on.
+   */
+  const MATERIAL_ALIASES = {dcjtb100: "dcjtb", li25: "li"};
+  const MATERIAL_DISPLAY = {firpic: "FIrPic", dcjtb: "DCJTB", pphtpd: "PPh-TPD", hatcn_zava: "HAT-CN_zava"};
+  // PtOEP_100 was recorded with TF 20, contradicting its name: kept apart so it cannot supply a ratio for PtOEP.
+  const MATERIAL_SEPARATE = new Set(["ptoep_100"]);
+  function materialKey(name) {
+    const raw = norm(name);
+    if (MATERIAL_SEPARATE.has(raw)) return raw;
+    const [head, ...tail] = raw.replace(/_([om])[-_](\d+)(?=_|$)/g, "").split("_");
+    const clean = s => s.replace(/[\s()[\]-]/g, "");
+    const key = [clean(head), ...tail.filter(t => t && !/^\d+(\.\d+)?$/.test(t)).map(clean)].join("_");
+    return MATERIAL_ALIASES[key] || key;
+  }
+  function mergeMaterialNames(names, byMaterial) {
+    const groups = new Map();
+    for (const name of names) {
+      const key = materialKey(name);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(name);
+    }
+    const filesByMaterial = new Map(), aliases = new Map(), display = new Map();
+    const plain = n => (norm(n).replace(/[\s()[\]-]/g, "") === materialKey(n) ? 1 : 0);
+    const count = n => (byMaterial.get(n) || []).length;
+    for (const [key, members] of groups) {
+      members.sort((a, b) => plain(b) - plain(a) || count(b) - count(a) || (a < b ? -1 : 1));
+      const shown = (members.length > 1 && MATERIAL_DISPLAY[key]) || members[0];
+      const files = members.flatMap(n => byMaterial.get(n) || []);
+      files.sort((a, b) => ((parseDateKey(b.dateStr) || 0) - (parseDateKey(a.dateStr) || 0)) || a.relPath.localeCompare(b.relPath));
+      display.set(key, shown);
+      filesByMaterial.set(shown, files);
+      aliases.set(shown, members.filter(n => n !== shown));
+    }
+    const resolveMaterial = name => display.get(materialKey(name)) || name;
+    return {materials: [...display.values()].sort((a, b) => a.localeCompare(b, "en", {sensitivity: "base"})), filesByMaterial, aliases, resolveMaterial};
+  }
+  /*
    * Materials and their calibration sources, matching the desktop scan: every Calibration/<material> folder plus every
    * material listed in a tooling log. `toolingMaterials(log)` returns that log's material_list.
    */
@@ -549,10 +588,7 @@
         byMaterial.set(item.material, arr);
       }
     }
-    for (const files of byMaterial.values()) {
-      files.sort((a, b) => ((parseDateKey(b.dateStr) || 0) - (parseDateKey(a.dateStr) || 0)) || a.relPath.localeCompare(b.relPath));
-    }
-    return {materials: [...names].sort((a, b) => a.localeCompare(b, "en", {sensitivity: "base"})), filesByMaterial: byMaterial};
+    return mergeMaterialNames(names, byMaterial);
   }
 
   // ---------- writers ----------
@@ -1105,7 +1141,7 @@
     updateMeasurementHeaderMap, rowHasDepositionContext, measurementFromRow, findMeasurementHeader, pickCoValue,
     layeredToolingMeasurements, latestOf, legacyCalibrationMeta, legacyCalibrationMeasurements, emptyCalibrationMeta,
     calibrationMetaFromRows, calibrationMeasurementsFromRows, matchCalibration, noCalibration, comboLabel, mergeComboOption,
-    buildFileIndex, buildCalibrationIndex,
+    buildFileIndex, buildCalibrationIndex, materialKey, mergeMaterialNames,
     DRAFT_LAYER_DEFAULTS, draftLayerToEditorRow, draftLayersToEditorRows, tagCodepRows, codepShare, CODEP_COL, readSheetMeta, thickFromSummary, THICK_KEY, THICK_SHEET, SUMMARY_HEAD, SERIES_HEAD, thickToMeta, thickFromMeta, thickItems, thickResult, cancelMark, detectStart, heatCheck, heatIsReset, thickSheetParse, thickSheetMerge, unionExtra, thickLoss, thickPoints, thickSummaryRow, thickSeriesRows, mergeExtraSheets, editRoundTripLossy, draftLayersFromRows, presetToDraftLayers, draftLayersToPresetRows,
     buildPresetWorkbookSheets, safeFileName, pathSafe, timeTag, PROCESS_ID_KEY, processId, keepProcessId,
     setAoa, buildProcessLogSheet, processLogFolder, buildCalibrationSheet, buildStructureSheet, structureRowsFromSheet

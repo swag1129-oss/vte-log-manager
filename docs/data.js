@@ -30,7 +30,7 @@
       }
       return parseCache.get(key);
     }
-    const {materials, filesByMaterial} = Core.buildCalibrationIndex(logs, calibrationFiles, log => parseLog(log).material_list);
+    const {materials, filesByMaterial, aliases, resolveMaterial} = Core.buildCalibrationIndex(logs, calibrationFiles, log => parseLog(log).material_list);
 
     function measurements(file) {
       const key = `${file.material}\u0000${file.realPath || file.relPath}`;
@@ -42,11 +42,11 @@
     }
     // History for one material, newest file first, in the order the desktop table shows it.
     function calibrationHistory(material) {
-      return (filesByMaterial.get(material) || []).flatMap(file => measurements(file).map(m => ({...m, file})));
+      return (filesByMaterial.get(resolveMaterial(material)) || []).flatMap(file => measurements(file).map(m => ({...m, file})));
     }
     function latestCalibration(material, source = null, toolingFactor = null) {
       let fallback = null;
-      for (const file of filesByMaterial.get(material) || []) {
+      for (const file of filesByMaterial.get(resolveMaterial(material)) || []) {
         const match = Core.matchCalibration(measurements(file), source, toolingFactor);
         if (match.measured) return match.measured;
         if (!fallback) fallback = match.withToolingFactor;
@@ -56,7 +56,7 @@
     // One entry per material_TF_source, like the desktop material combo box.
     function comboOptions(material = null) {
       const best = new Map();
-      for (const mat of material ? [material] : materials) {
+      for (const mat of material ? [resolveMaterial(material)] : materials) {
         for (const file of filesByMaterial.get(mat) || []) {
           for (const meta of measurements(file)) Core.mergeComboOption(best, mat, meta, file.dateStr);
         }
@@ -178,7 +178,7 @@
       const sheet = (extraByPath.get(realPath) || []).find(s => s.name === Core.THICK_SHEET);
       return sheet ? Core.thickPoints(sheet.aoa) : new Map();
     };
-    return {logs, presets, rowsOf, extraOf, setExtra, thickOf, codepInfo, materials, filesByMaterial, parseLog, orderedLayers, sourceHistory, startConditions, searchLogs, measurements, calibrationHistory, latestCalibration, comboOptions};
+    return {logs, presets, rowsOf, extraOf, setExtra, thickOf, codepInfo, materials, filesByMaterial, aliases, resolveMaterial, parseLog, orderedLayers, sourceHistory, startConditions, searchLogs, measurements, calibrationHistory, latestCalibration, comboOptions};
   }
 
   return {createModel};

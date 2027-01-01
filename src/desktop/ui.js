@@ -120,7 +120,8 @@
     }
     async function getLatestCalibration(material, source = null, toolingFactor = null) {
       let fallback = null;
-      for (const file of state.calFilesByMaterial.get(material) || []) {
+      const name = state.resolveMaterial ? state.resolveMaterial(material) : material;
+      for (const file of state.calFilesByMaterial.get(name) || []) {
         const match = VTECore.matchCalibration(await readCalibrationMeasurements(file), source, toolingFactor);
         if (match.measured) return match.measured;
         if (!fallback) fallback = match.withToolingFactor;
@@ -183,10 +184,10 @@
           }
         } catch {}
       }
-      for (const [mat, files] of state.calFilesByMaterial.entries()) {
-        files.sort((a, b) => (parseDateKey(b.dateStr) || 0) - (parseDateKey(a.dateStr) || 0));
-      }
-      state.materials = [...names].sort((a, b) => a.localeCompare(b, "en", {sensitivity: "base"}));
+      const merged = VTECore.mergeMaterialNames(names, state.calFilesByMaterial);
+      state.calFilesByMaterial = merged.filesByMaterial;
+      state.materials = merged.materials;
+      state.resolveMaterial = merged.resolveMaterial;
     }
 
     function renderMaterialComboOptions() {

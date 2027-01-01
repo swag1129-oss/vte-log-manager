@@ -4,7 +4,7 @@
   const CONFIG = {
     appKey: "5rz8t9p1imu4wa9",
     defaultRoot: "/NEXT LAB/Log/A222/VTE log/VTE_MANAGER",
-    version: "2027-01-01-0903d472"
+    version: "2027-01-01-3edd1ed9"
   };
   const LS = {author: "vte.author", root: "vte.root"};
   const {fmt, displayDate, calcRequiredMonitor, calcMonitorRate} = VTECore;
@@ -346,7 +346,7 @@
   // ---------- calibration ----------
   function renderMaterials() {
     const q = $("#matSearch").value.trim().toLowerCase();
-    const mats = app.model.materials.filter(m => !q || m.toLowerCase().includes(q));
+    const mats = app.model.materials.filter(m => !q || [m, ...(app.model.aliases.get(m) || [])].some(n => n.toLowerCase().includes(q)));
     $("#matList").innerHTML = mats.map(mat => {
       const combos = app.model.comboOptions(mat);
       const rows = combos.map(c => {
@@ -356,6 +356,7 @@
       }).join("");
       return `<li data-mat="${esc(mat)}">
         <div class="name">${esc(mat)}</div>
+        ${app.model.aliases.get(mat)?.length ? `<p class="hint">합친 이름: ${esc(app.model.aliases.get(mat).join(", "))}</p>` : ""}
         ${rows || '<div class="combo-line"><span class="muted">calibration 기록 없음</span></div>'}
       </li>`;
     }).join("") || `<p class="hint">재료가 없어요. 동기화를 먼저 해주세요.</p>`;
