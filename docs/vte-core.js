@@ -533,8 +533,8 @@
    * written into the name ("Mg_20_M-1", "Liq_O_9_zava") are ignored. Any other tag (_zava, _2nd) stays a separate material.
    * Files are never renamed; each keeps its own spelling in file.material, which the sheet readers match on.
    */
-  const MATERIAL_ALIASES = {dcjtb100: "dcjtb", li25: "li"};
-  const MATERIAL_DISPLAY = {firpic: "FIrPic", dcjtb: "DCJTB", pphtpd: "PPh-TPD", hatcn_zava: "HAT-CN_zava"};
+  const MATERIAL_ALIASES = {dcjtb100: "dcjtb", li25: "li", irppy3acac: "irppy2acac"};
+  const MATERIAL_DISPLAY = {irppy2acac: "Ir(ppy)2acac", firpic: "FIrPic", dcjtb: "DCJTB", pphtpd: "PPh-TPD", hatcn_zava: "HAT-CN_zava"};
   // PtOEP_100 was recorded with TF 20, contradicting its name: kept apart so it cannot supply a ratio for PtOEP.
   const MATERIAL_SEPARATE = new Set(["ptoep_100"]);
   function materialKey(name) {
