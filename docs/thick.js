@@ -182,13 +182,13 @@
     if (same.some(x => x.started_ms && !x.ended_ms)) return null;
     const floor = Math.max(l.auto_skip_ms || 0, ...same.map(x => Math.max(x.started_ms || 0, x.ended_ms || 0)));
     let best = null;
-    for (const e of events || []) if (e.kind === "shutter_open" && !e.blip && e.port === l.sensor_port && e.ts * 1000 > floor && e.ts * 1000 <= now - BLIP_MS) best = e;
+    for (const e of events || []) if (e.kind === "shutter_open" && !e.blip && e.port === l.sensor_port && Math.round(e.ts * 1000) > floor && e.ts * 1000 <= now - BLIP_MS) best = e;
     return best ? Math.round(best.ts * 1000) : null;
   }
   function eventStop(l, events, now) {
     if (!l || !l.started_ms || l.ended_ms || !l.sensor_port) return null;
     const floor = Math.max(l.started_ms, l.auto_end_skip_ms || 0);
-    for (const e of events || []) if (e.kind === "shutter_close" && !e.blip && e.port === l.sensor_port && e.ts * 1000 > floor && e.ts * 1000 <= now + 5000) return Math.round(e.ts * 1000);
+    for (const e of events || []) if (e.kind === "shutter_close" && !e.blip && e.port === l.sensor_port && Math.round(e.ts * 1000) > floor && e.ts * 1000 <= now + 5000) return Math.round(e.ts * 1000);
     return null;
   }
   const num = v => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
@@ -207,7 +207,7 @@
   function missedRun(l, layers, runs, since, now) {
     const w = missedWindow(l, layers, since);
     if (!w || !w.from) return null;
-    const hits = (runs || []).filter(r => r && r.port === l.sensor_port && r.source === "shutter" && !r.partial && r.t1 && r.t0 * 1000 > w.from && r.t0 * 1000 <= w.to
+    const hits = (runs || []).filter(r => r && r.port === l.sensor_port && r.source === "shutter" && !r.partial && r.t1 && Math.round(r.t0 * 1000) > w.from && r.t0 * 1000 <= w.to
       && r.t1 * 1000 <= now - BLIP_MS && (r.t1 - r.t0) * 1000 > BLIP_MS && r.material_name && sameMat(l.material, r.material_name)).sort((a, b) => a.t0 - b.t0);
     // Several layers of this material may still be waiting: each takes its own run in order; with more runs than layers the earliest ones were false starts.
     const waiting = layers.filter(x => x && !x.started_ms && x.sensor_port === l.sensor_port && sameMat(x.material, l.material)).length;
@@ -523,7 +523,7 @@
     let best = null;
     for (let k = 0; k < rows.length; k++) {
       const r = rows[k];
-      if (r.flag !== "start" || r.ts * 1000 <= floor || r.ts * 1000 > now - BLIP_MS) continue;
+      if (r.flag !== "start" || Math.round(r.ts * 1000) <= floor || r.ts * 1000 > now - BLIP_MS) continue;
       // Shutter open ≤ 1 s (e.g. Start with Final Thickness 0 → instant Process Complete) is not a deposition.
       const stop = rows.slice(k + 1).find(x => x.flag === "stop" || x.flag === "start");
       if (stop && stop.flag === "stop" && (stop.ts - r.ts) * 1000 < BLIP_MS) continue;
@@ -537,7 +537,7 @@
     if (!l || !l.started_ms || l.ended_ms || !l.sensor_port) return null;
     const floor = Math.max(l.started_ms, l.auto_end_skip_ms || 0);
     let best = null;
-    for (const r of rows) if (r.flag === "stop" && r.ts * 1000 > floor && r.ts * 1000 <= now + 5000) { best = r; break; }
+    for (const r of rows) if (r.flag === "stop" && Math.round(r.ts * 1000) > floor && r.ts * 1000 <= now + 5000) { best = r; break; }
     return best ? Math.round(best.ts * 1000) : null;
   }
   // Nearest good temperature reading within 30 s of `ms`; null if none (e.g. M-source, server down).

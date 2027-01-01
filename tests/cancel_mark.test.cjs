@@ -7,4 +7,6 @@ assert.equal(l.started_at, "a"); assert.equal(l.start_thk, "1"); assert.equal(l.
 l = Core.cancelMark(mk(), "end", false); assert.equal(l.end_thk, "9"); assert.equal(l.ended_ms, 0);
 l = Core.cancelMark(mk(), "start", true);
 assert.equal(l.started_at, ""); assert.equal(l.started_ms, 0); assert.equal(l.start_thk, ""); assert.equal(l.det_ms, 0); assert.equal(l.end_thk, ""); assert.equal(l.notes, "keep");
+l = Core.cancelMark({...mk(), start_temp: "59", end_temp: "62"}, "start", true); assert.equal(l.start_temp, ""); assert.equal(l.end_temp, "");
+l = Core.cancelMark({...mk(), start_temp: "59", end_temp: "62"}, "start", false); assert.equal(l.start_temp, "59");
 console.log("cancel mark ok");

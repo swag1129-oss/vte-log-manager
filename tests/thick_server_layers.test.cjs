@@ -31,3 +31,11 @@ assert.equal(T.applyConfig({sources: {"O-1": {port: "C", sensor: 1}}}), true);
 assert.deepEqual(T.sensorFor("O-1"), {port: "C", sensor: 1}); assert.equal(T.sensorFor("O-2"), null);
 T.resetConfig(); assert.deepEqual(T.sensorFor("O-2"), {port: "B", sensor: 2});
 console.log("thick server layers ok");
+// 2027-01-01: server ts carry sub-ms digits; a cancelled auto start/stop must not be picked up again (skip marks are whole ms).
+{
+  const o = 1798784165.147124, c = 1798784169.01926, n = 1798784900000, e2 = [{ts: o, port: "B", kind: "shutter_open", blip: 0}, {ts: c, port: "B", kind: "shutter_close", blip: 0}];
+  const s = T.eventStart({sensor_port: "B"}, [], e2, n);
+  assert.equal(s, 1798784165147);
+  assert.equal(T.eventStart({sensor_port: "B", auto_skip_ms: s}, [], e2, n), null, "cancelled start stays cancelled");
+  assert.equal(T.eventStop({sensor_port: "B", started_ms: s, auto_end_skip_ms: 1798784169019}, e2, n), null, "cancelled stop stays cancelled");
+}
